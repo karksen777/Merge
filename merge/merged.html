@@ -1,0 +1,2726 @@
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crop Health Monitoring Map</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@v10.1.0/ol.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+      body { margin: 0; padding: 0; font-family: 'Inter', sans-serif; background-color: #f8f9fa; }
+      .header { 
+        padding: 10px 20px; 
+        background-color: white; 
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1); 
+        z-index: 1000; 
+        position: relative; 
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      h1 { margin: 0; font-size: 1.5em; color: #333; }
+      
+      .sidebar-toggle {
+        background: #f8f9fa;
+        color: #374151;
+        border: 1px solid #e5e7eb;
+        padding: 8px 12px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 1.1em;
+        font-weight: 500;
+        transition: all 0.2s ease;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 40px;
+        height: 40px;
+      }
+      
+      .sidebar-toggle:hover {
+        background: #f1f5f9;
+        border-color: #d1d5db;
+        color: #1f2937;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        transform: translateY(-1px);
+      }
+      
+      .sidebar-toggle:active {
+        transform: translateY(0);
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      }
+      
+      .sidebar-toggle svg {
+        transition: transform 0.2s ease;
+      }
+      
+      .sidebar-toggle:hover svg {
+        transform: scale(1.05);
+      }
+      #map { 
+        position: absolute; 
+        top: 60px; 
+        right: 0; 
+        bottom: 0; 
+        left: 300px; 
+        transition: left 0.3s ease;
+      }
+
+      /* --- SIDEBAR STYLES --- */
+      .sidebar {
+        position: fixed;
+        top: 60px;
+        left: 0;
+        width: 300px;
+        height: calc(100vh - 60px);
+        background: #ffffff;
+        color: #333333;
+        z-index: 999;
+        display: flex;
+        flex-direction: column;
+        box-shadow: 2px 0 15px rgba(0,0,0,0.08);
+        border-right: 1px solid #e5e7eb;
+        transition: transform 0.3s ease;
+      }
+
+      /* Navigation Tabs */
+      .nav-tabs {
+        display: flex;
+        background: #f8f9fa;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .nav-tab {
+        flex: 1;
+        padding: 12px 8px;
+        text-align: center;
+        font-size: 0.8em;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        border-bottom: 3px solid transparent;
+        background: transparent;
+        color: #6b7280;
+      }
+
+      .nav-tab:hover {
+        background: #f1f5f9;
+        color: #374151;
+      }
+
+      .nav-tab.active {
+        background: #ffffff;
+        border-bottom-color: #3b82f6;
+        color: #1f2937;
+        box-shadow: 0 -2px 0 0 #3b82f6;
+      }
+
+      /* Tab Content */
+      .tab-content {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        background: #ffffff;
+      }
+
+      .tab-panel {
+        display: none;
+      }
+
+      .tab-panel.active {
+        display: block;
+      }
+
+      /* Sections */
+      .section {
+        margin-bottom: 20px;
+        background: #f8f9fa;
+        border-radius: 8px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+      }
+
+      .section-header h3 {
+        margin: 0;
+        font-size: 1.1em;
+        font-weight: 700;
+        color: #1f2937;
+      }
+
+      .close-btn {
+        background: none;
+        border: none;
+        color: #9ca3af;
+        font-size: 1.2em;
+        cursor: pointer;
+        padding: 0;
+        width: 20px;
+        height: 20px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 4px;
+        transition: all 0.2s ease;
+      }
+
+      .close-btn:hover {
+        color: #6b7280;
+        background: #f3f4f6;
+      }
+
+      /* Time Controls Section */
+      .time-controls-container {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+      .time-controls-container select {
+        flex: 1;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #374151;
+        font-size: 0.9em;
+      }
+      .time-controls-container select:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+
+      /* Weather Section */
+      .weather-container {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 16px;
+        margin-top: 10px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      }
+
+      .weather-placeholder {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+      }
+
+      .weather-icon {
+        font-size: 2em;
+      }
+
+      .weather-info {
+        flex: 1;
+      }
+
+      .temperature {
+        font-size: 1.5em;
+        font-weight: 700;
+        margin-bottom: 5px;
+        color: #1f2937;
+      }
+
+      .condition {
+        font-size: 0.9em;
+        color: #6b7280;
+        margin-bottom: 3px;
+      }
+
+      .humidity {
+        font-size: 0.8em;
+        color: #9ca3af;
+      }
+
+      /* Minerals Section */
+      .minerals-container {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .mineral-box {
+        flex: 1;
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        transition: all 0.3s ease;
+      }
+
+      .mineral-icon {
+        font-size: 1.5em;
+        margin-bottom: 8px;
+      }
+
+      .mineral-name {
+        font-size: 0.8em;
+        font-weight: 600;
+        margin-bottom: 4px;
+        color: #1f2937;
+      }
+
+      .mineral-level {
+        font-size: 0.7em;
+        color: #6b7280;
+      }
+
+      /* Growth Rates Section */
+      .growth-rates {
+        margin-top: 10px;
+      }
+
+      .region-selector {
+        margin-bottom: 15px;
+      }
+
+      .region-selector select {
+        width: 100%;
+        padding: 8px 12px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        background: #ffffff;
+        color: #374151;
+        font-size: 0.9em;
+        transition: border-color 0.2s ease;
+      }
+
+      .region-selector select:focus {
+        outline: none;
+        border-color: #3b82f6;
+        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+      }
+
+      .region-selector select option {
+        background: #ffffff;
+        color: #374151;
+      }
+
+      .growth-chart {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      }
+
+      .chart-placeholder {
+        height: 120px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        width: 100%;
+        overflow: hidden;
+      }
+
+      .chart-bars {
+        display: flex;
+        align-items: end;
+        gap: 6px;
+        height: 70px;
+        margin-bottom: 8px;
+        padding: 0 4px;
+      }
+
+      .bar {
+        flex: 1;
+        background: linear-gradient(to top, #3b82f6, #1d4ed8);
+        border-radius: 2px 2px 0 0;
+        min-height: 20px;
+        transition: all 0.3s ease;
+        min-width: 0;
+      }
+
+      .bar:hover {
+        background: linear-gradient(to top, #60a5fa, #3b82f6);
+      }
+
+      .chart-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 0.65em;
+        color: #6b7280;
+        gap: 2px;
+        padding: 0 4px;
+        height: 32px;
+        align-items: flex-start;
+      }
+
+      .chart-labels span {
+        flex: 1;
+        text-align: center;
+        padding: 0 1px;
+        word-wrap: break-word;
+        line-height: 1.1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+
+      /* Blooming Stats */
+      .blooming-stats {
+        display: flex;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .stat-item {
+        flex: 1;
+        text-align: center;
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 12px 8px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        transition: all 0.3s ease;
+      }
+
+      .stat-value {
+        font-size: 1.5em;
+        font-weight: 700;
+        margin-bottom: 5px;
+        color: #1f2937;
+      }
+
+      .stat-label {
+        font-size: 0.7em;
+        color: #6b7280;
+      }
+
+      /* Layer Controls */
+      .layer-controls {
+        margin-top: 10px;
+      }
+
+      .layer-item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 8px 0;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .layer-item:last-child {
+        border-bottom: none;
+      }
+
+      .layer-item input[type="checkbox"] {
+        width: 16px;
+        height: 16px;
+        accent-color: #3b82f6;
+      }
+
+      .layer-item label {
+        flex: 1;
+        font-size: 0.9em;
+        cursor: pointer;
+        color: #374151;
+      }
+
+      .layer-preview {
+        width: 20px;
+        height: 20px;
+        border-radius: 3px;
+        border: 1px solid #d1d5db;
+      }
+
+      .layer-preview.rainfall {
+        background: linear-gradient(45deg, #3b82f6, #1d4ed8);
+      }
+
+      .layer-preview.temperature {
+        background: linear-gradient(45deg, #ef4444, #dc2626);
+      }
+
+      .layer-preview.humidity {
+        background: linear-gradient(45deg, #06b6d4, #0891b2);
+      }
+
+      .layer-preview.soil-moisture {
+        background: linear-gradient(45deg, #8b5cf6, #7c3aed);
+      }
+
+      /* Risk Alerts */
+      .risk-alerts {
+        margin-top: 10px;
+      }
+
+      .alert-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        margin-bottom: 8px;
+        border-radius: 6px;
+        border-left: 4px solid;
+        background: #ffffff;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        transition: all 0.3s ease;
+      }
+
+      .alert-item.high {
+        background: #fef2f2;
+        border-left-color: #ef4444;
+      }
+
+      .alert-item.medium {
+        background: #fffbeb;
+        border-left-color: #f59e0b;
+      }
+
+      .alert-item.low {
+        background: #eff6ff;
+        border-left-color: #3b82f6;
+      }
+
+      .alert-icon {
+        font-size: 1.2em;
+      }
+
+      .alert-content {
+        flex: 1;
+      }
+
+      .alert-title {
+        font-weight: 600;
+        font-size: 0.9em;
+        margin-bottom: 2px;
+        color: #1f2937;
+      }
+
+      .alert-location {
+        font-size: 0.8em;
+        color: #6b7280;
+      }
+
+      /* Statistics Grid */
+      .stats-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        margin-top: 10px;
+      }
+
+      .stat-card {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        transition: all 0.3s ease;
+      }
+
+      .stat-title {
+        font-size: 0.8em;
+        color: #6b7280;
+        margin-bottom: 5px;
+      }
+
+      .stat-number {
+        font-size: 1.3em;
+        font-weight: 700;
+        color: #1f2937;
+      }
+
+      /* Details Section */
+      .details-section {
+        padding: 15px 20px;
+        border-top: 1px solid #e5e7eb;
+        background: #f8f9fa;
+      }
+
+      .details-label {
+        font-size: 0.8em;
+        font-weight: 600;
+        margin-bottom: 5px;
+        color: #374151;
+      }
+
+      .details-content {
+        font-size: 0.9em;
+        color: #6b7280;
+        font-style: italic;
+      }
+
+      /* Responsive Design */
+      @media (max-width: 768px) {
+        .sidebar {
+          width: 100%;
+          height: 50vh;
+          top: auto;
+          bottom: 0;
+          left: 0;
+          right: 0;
+        }
+        
+        #map {
+          left: 0;
+          bottom: 50vh;
+        }
+        
+        .nav-tab {
+          font-size: 0.7em;
+          padding: 8px 4px;
+        }
+        
+        .tab-content {
+          padding: 15px;
+        }
+        
+        .section {
+          margin-bottom: 15px;
+          padding: 10px;
+        }
+      }
+
+      /* Animation for smooth transitions */
+      .tab-panel {
+        animation: fadeIn 0.3s ease-in-out;
+      }
+
+      @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(10px); }
+        to { opacity: 1; transform: translateY(0); }
+      }
+
+      /* Hover effects for interactive elements */
+      .mineral-box:hover {
+        background: #f8f9fa;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      }
+
+      .stat-card:hover {
+        background: #f8f9fa;
+        transform: translateY(-2px);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      }
+
+      .alert-item:hover {
+        background: #f9fafb;
+        transform: translateY(-1px);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+
+      /* Analysis Panel Styles */
+      .analysis-container {
+        margin-top: 10px;
+      }
+
+      .anomaly-details {
+        margin-top: 15px;
+        padding: 12px;
+        background: #ffffff;
+        border-radius: 6px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      }
+
+      .anomaly-status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .status-label {
+        font-weight: 600;
+        color: #374151;
+      }
+
+      .status-badge {
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.8em;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+
+      .status-badge.high {
+        background: #fef2f2;
+        color: #dc2626;
+        border: 1px solid #fecaca;
+      }
+
+      .status-badge.low {
+        background: #eff6ff;
+        color: #2563eb;
+        border: 1px solid #bfdbfe;
+      }
+
+      .status-badge.normal {
+        background: #f0fdf4;
+        color: #16a34a;
+        border: 1px solid #bbf7d0;
+      }
+
+      .core-analysis {
+        margin-top: 10px;
+      }
+
+      .analysis-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 15px;
+      }
+
+      .analysis-card {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        text-align: center;
+      }
+
+      .analysis-label {
+        font-size: 0.8em;
+        color: #6b7280;
+        margin-bottom: 8px;
+        font-weight: 500;
+      }
+
+      .analysis-value {
+        font-size: 1.8em;
+        font-weight: 700;
+        color: #1f2937;
+        margin-bottom: 4px;
+      }
+
+      .analysis-confidence {
+        font-size: 0.7em;
+        color: #9ca3af;
+      }
+
+      .ai-analysis {
+        margin-top: 10px;
+      }
+
+      .causal-text {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        margin-bottom: 15px;
+        font-size: 0.9em;
+        color: #374151;
+        line-height: 1.5;
+      }
+
+      .ai-button {
+        width: 100%;
+        background: #3b82f6;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 12px 16px;
+        font-size: 0.9em;
+        font-weight: 600;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: all 0.2s ease;
+        margin-bottom: 15px;
+      }
+
+      .ai-button:hover {
+        background: #2563eb;
+        transform: translateY(-1px);
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      }
+
+      .ai-button:active {
+        transform: translateY(0);
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      }
+
+      .ai-icon {
+        font-size: 1.1em;
+      }
+
+      .ai-loading {
+        background: #f8f9fa;
+        border-radius: 6px;
+        padding: 12px;
+        text-align: center;
+        color: #6b7280;
+        font-size: 0.9em;
+        border: 1px solid #e5e7eb;
+      }
+
+      .ai-explanation {
+        background: #f0f9ff;
+        border-left: 4px solid #3b82f6;
+        border-radius: 0 6px 6px 0;
+        padding: 16px;
+        margin-top: 15px;
+      }
+
+      .explanation-header {
+        font-weight: 600;
+        color: #1e40af;
+        margin-bottom: 8px;
+        font-size: 0.9em;
+      }
+
+      .explanation-text {
+        color: #1e40af;
+        font-size: 0.9em;
+        line-height: 1.5;
+      }
+
+      .trend-visualization {
+        margin-top: 10px;
+      }
+
+      .chart-container {
+        background: #ffffff;
+        border-radius: 6px;
+        padding: 16px;
+        border: 1px solid #e5e7eb;
+        box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+        height: 250px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      #trend-chart {
+        max-width: 100%;
+        max-height: 100%;
+      }
+
+      /* Modal Analysis Styles */
+      .toggle-button {
+        background: #f8f9fa;
+        border: 1px solid #e5e7eb;
+        border-radius: 6px;
+        padding: 8px 12px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.9em;
+        color: #374151;
+        transition: all 0.2s ease;
+      }
+
+      .toggle-button:hover {
+        background: #f1f5f9;
+        border-color: #d1d5db;
+      }
+
+      .toggle-icon {
+        transition: transform 0.2s ease;
+        font-size: 0.8em;
+      }
+
+      .toggle-button.expanded .toggle-icon {
+        transform: rotate(180deg);
+      }
+
+      .analysis-content {
+        margin-top: 15px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        overflow: hidden;
+      }
+
+      .analysis-tabs {
+        display: flex;
+        background: #f8f9fa;
+        border-bottom: 1px solid #e5e7eb;
+      }
+
+      .analysis-tab {
+        flex: 1;
+        padding: 12px 8px;
+        text-align: center;
+        font-size: 0.8em;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        background: transparent;
+        color: #6b7280;
+        border-bottom: 3px solid transparent;
+      }
+
+      .analysis-tab:hover {
+        background: #f1f5f9;
+        color: #374151;
+      }
+
+      .analysis-tab.active {
+        background: #ffffff;
+        color: #1f2937;
+        border-bottom-color: #3b82f6;
+      }
+
+      .analysis-panels {
+        background: #ffffff;
+        min-height: 300px;
+      }
+
+      .analysis-panel {
+        display: none;
+        padding: 20px;
+      }
+
+      .analysis-panel.active {
+        display: block;
+      }
+
+      .anomaly-description {
+        margin-top: 15px;
+        padding: 12px;
+        background: #f8f9fa;
+        border-radius: 6px;
+        border-left: 4px solid #3b82f6;
+      }
+
+      .anomaly-description p {
+        margin: 0;
+        color: #374151;
+        font-size: 0.9em;
+        line-height: 1.5;
+      }
+
+      /* --- Farmer-Friendly Popup (Hover) --- */
+      .ol-popup {
+        position: absolute; background-color: white; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+        padding: 15px; border-radius: 10px; border: 1px solid #cccccc;
+        bottom: 12px; left: -50px; min-width: 280px; pointer-events: none;
+      }
+      .ol-popup:after, .ol-popup:before { top: 100%; border: solid transparent; content: " "; height: 0; width: 0; position: absolute; pointer-events: none; }
+      .ol-popup:after { border-top-color: white; border-width: 10px; left: 48px; margin-left: -10px; }
+      .ol-popup:before { border-top-color: #cccccc; border-width: 11px; left: 48px; margin-left: -11px; }
+      .popup-header { margin: 0 0 10px 0; font-size: 1.2em; font-weight: bold; }
+      .popup-content p { margin: 5px 0; font-size: 1em; display: flex; align-items: center; }
+      .popup-icon { width: 24px; height: 24px; margin-right: 8px; }
+      .level-good { color: #28a745; }
+      .level-moderate { color: #ffc107; }
+      .level-poor { color: #dc3545; }
+
+      /* --- Popup closer from index.html --- */
+      .ol-popup-closer {
+        text-decoration: none;
+        position: absolute;
+        top: 2px;
+        right: 8px;
+      }
+      .ol-popup-closer:after {
+        content: "✖";
+      }
+
+      /* --- Detailed Modal (Click) --- */
+      .modal-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.6);
+        z-index: 1001; display: flex; align-items: center; justify-content: center;
+        opacity: 0; visibility: hidden; transition: opacity 0.3s ease, visibility 0.3s ease;
+      }
+      .modal-overlay.visible { opacity: 1; visibility: visible; }
+      .modal-content {
+        background: white; padding: 25px; border-radius: 8px; width: 90%; max-width: 750px;
+        max-height: 90vh; overflow-y: auto; box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        position: relative; transform: scale(0.9); transition: transform 0.3s ease;
+      }
+      .modal-overlay.visible .modal-content { transform: scale(1); }
+      .modal-close { position: absolute; top: 10px; right: 15px; font-size: 24px; font-weight: bold; cursor: pointer; color: #888; text-decoration: none; }
+      .modal-header h2 { margin-top: 0; color: #005a5a; }
+      .modal-section { margin-bottom: 20px; border-top: 1px solid #eee; padding-top: 20px; }
+      .modal-section h3 { margin-top: 0; }
+      
+      .detailed-data-table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+      .detailed-data-table th, .detailed-data-table td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+      .detailed-data-table th { background-color: #f2f2f2; font-size: 0.8em; }
+
+      .actions-section { display: flex; gap: 20px; align-items: center; }
+      .button { padding: 10px 15px; border: none; border-radius: 5px; color: white; cursor: pointer; font-size: 1em; display: inline-flex; align-items: center; gap: 8px; }
+      .counter { font-size: 1.2em; font-weight: bold; }
+      #approve-btn { background-color: #28a745; } #approve-count { color: #28a745; }
+      #disapprove-btn { background-color: #dc3545; } #disapprove-count { color: #dc3545; }
+
+      .comments-list { list-style: none; padding: 0; margin-top: 15px; max-height: 200px; overflow-y: auto; }
+      .comments-list li { padding: 10px; border-bottom: 1px solid #eee; display: flex; align-items: flex-start; gap: 10px; }
+      .comments-list li strong { color: #007bff; display: block; margin-bottom: 4px; }
+      .comment-icon { width: 20px; height: 20px; flex-shrink: 0; opacity: 0.6; }
+      
+      .comment-form-inputs { display: flex; gap: 10px; margin-top: 15px; }
+      .comment-form-inputs input, .comment-form-inputs textarea { width: 100%; padding: 10px; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+      #submit-comment { background-color: #007bff; margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <div class="header">
+      <h1>Mindanao Crop Health Monitoring Map</h1>
+      <button id="sidebar-toggle" class="sidebar-toggle">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="3" y1="6" x2="21" y2="6"></line>
+          <line x1="3" y1="12" x2="21" y2="12"></line>
+          <line x1="3" y1="18" x2="21" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+    
+    <!-- Sidebar -->
+    <div class="sidebar">
+      <!-- Navigation Tabs -->
+      <div class="nav-tabs">
+        <div class="nav-tab active" data-tab="comhub">COMHUB</div>
+        <div class="nav-tab" data-tab="blooming">BLOOMING</div>
+        <div class="nav-tab" data-tab="highrisk">HIGH RISK</div>
+        <div class="nav-tab" data-tab="statistics">STATISTICS</div>
+        <div class="nav-tab" data-tab="analysis">ANALYSIS</div>
+      </div>
+
+      <!-- Tab Content -->
+      <div class="tab-content">
+        <!-- COMHUB Tab -->
+        <div class="tab-panel active" id="comhub-panel">
+          
+          <div class="section">
+            <div class="section-header">
+              <h3>TIME CONTROL</h3>
+            </div>
+            <div class="time-controls-container">
+              <select id="month-select">
+                <option value="0">January</option>
+                <option value="1">February</option>
+                <option value="2">March</option>
+                <option value="3">April</option>
+                <option value="4">May</option>
+                <option value="5">June</option>
+                <option value="6">July</option>
+                <option value="7">August</option>
+                <option value="8">September</option>
+                <option value="9">October</option>
+                <option value="10">November</option>
+                <option value="11">December</option>
+              </select>
+              <select id="year-select">
+                <option value="2020">2020</option>
+                <option value="2021">2021</option>
+                <option value="2022">2022</option>
+                <option value="2023">2023</option>
+                <option value="2024">2024</option>
+                <option value="2025">2025</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>WEATHER</h3>
+              <button class="close-btn">&times;</button>
+            </div>
+            <div class="weather-container">
+              <div class="weather-placeholder">
+                <div class="weather-icon">🌤️</div>
+                <div class="weather-info">
+                  <div class="temperature">28°C</div>
+                  <div class="condition">Partly Cloudy</div>
+                  <div class="humidity">Humidity: 65%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>MINERALS</h3>
+            </div>
+            <div class="minerals-container">
+              <div class="mineral-box">
+                <div class="mineral-icon">🌱</div>
+                <div class="mineral-name">Nitrogen</div>
+                <div class="mineral-level">High</div>
+              </div>
+              <div class="mineral-box">
+                <div class="mineral-icon">⚡</div>
+                <div class="mineral-name">Phosphorus</div>
+                <div class="mineral-level">Medium</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>PLANT GROWTH RATES</h3>
+            </div>
+            <div class="growth-rates">
+              <div class="region-selector">
+                <select id="region-select">
+                  <option value="all">All Regions</option>
+                  <option value="north">Northern Mindanao</option>
+                  <option value="central">Central Mindanao</option>
+                  <option value="south">Southern Mindanao</option>
+                  <option value="east">Eastern Mindanao</option>
+                </select>
+              </div>
+              <div class="growth-chart">
+                <div class="chart-placeholder">
+                  <div class="chart-bars">
+                    <div class="bar" style="height: 80%"></div>
+                    <div class="bar" style="height: 65%"></div>
+                    <div class="bar" style="height: 90%"></div>
+                    <div class="bar" style="height: 75%"></div>
+                    <div class="bar" style="height: 85%"></div>
+                  </div>
+                  <div class="chart-labels">
+                    <span>Rice</span>
+                    <span>Corn</span>
+                    <span>Banana</span>
+                    <span>Coconut</span>
+                    <span>Pineapple</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- BLOOMING Tab -->
+        <div class="tab-panel" id="blooming-panel">
+          <div class="section">
+            <div class="section-header">
+              <h3>BLOOMING STATUS</h3>
+            </div>
+            <div class="blooming-stats">
+              <div class="stat-item">
+                <div class="stat-value">85%</div>
+                <div class="stat-label">Active Blooming</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value">12%</div>
+                <div class="stat-label">Pre-Bloom</div>
+              </div>
+              <div class="stat-item">
+                <div class="stat-value">3%</div>
+                <div class="stat-label">Post-Bloom</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>ENVIRONMENTAL LAYERS</h3>
+            </div>
+            <div class="layer-controls">
+              <div class="layer-item">
+                <input type="checkbox" id="rainfall-layer" checked>
+                <label for="rainfall-layer">Rainfall</label>
+                <div class="layer-preview rainfall"></div>
+              </div>
+              <div class="layer-item">
+                <input type="checkbox" id="temperature-layer" checked>
+                <label for="temperature-layer">Temperature</label>
+                <div class="layer-preview temperature"></div>
+              </div>
+              <div class="layer-item">
+                <input type="checkbox" id="humidity-layer">
+                <label for="humidity-layer">Humidity</label>
+                <div class="layer-preview humidity"></div>
+              </div>
+              <div class="layer-item">
+                <input type="checkbox" id="soil-moisture-layer">
+                <label for="soil-moisture-layer">Soil Moisture</label>
+                <div class="layer-preview soil-moisture"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- HIGH RISK Tab -->
+        <div class="tab-panel" id="highrisk-panel">
+          <div class="section">
+            <div class="section-header">
+              <h3>RISK ALERTS</h3>
+            </div>
+            <div class="risk-alerts">
+              <div class="alert-item high">
+                <div class="alert-icon">⚠️</div>
+                <div class="alert-content">
+                  <div class="alert-title">Drought Risk</div>
+                  <div class="alert-location">Northern Region</div>
+                </div>
+              </div>
+              <div class="alert-item medium">
+                <div class="alert-icon">🌡️</div>
+                <div class="alert-content">
+                  <div class="alert-title">High Temperature</div>
+                  <div class="alert-location">Central Region</div>
+                </div>
+              </div>
+              <div class="alert-item low">
+                <div class="alert-icon">💧</div>
+                <div class="alert-content">
+                  <div class="alert-title">Excessive Rainfall</div>
+                  <div class="alert-location">Southern Region</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATISTICS Tab -->
+        <div class="tab-panel" id="statistics-panel">
+          <div class="section">
+            <div class="section-header">
+              <h3>REGIONAL STATISTICS</h3>
+            </div>
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-title">Total Plots</div>
+                <div class="stat-number">1,247</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">Healthy Plots</div>
+                <div class="stat-number">892</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">Moderate Risk</div>
+                <div class="stat-number">298</div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-title">High Risk</div>
+                <div class="stat-number">57</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ANALYSIS Tab -->
+        <div class="tab-panel" id="analysis-panel">
+          <div class="section">
+            <div class="section-header">
+              <h3>DETAILED ANOMALY ANALYSIS</h3>
+            </div>
+            <div class="analysis-container">
+              <div class="region-selector">
+                <select id="analysis-region-select">
+                  <option value="">Select Region for Analysis</option>
+                  <option value="south-florida">South Florida</option>
+                  <option value="florida-panhandle">Florida Panhandle</option>
+                  <option value="central-florida">Central Florida</option>
+                  <option value="northern-mindanao">Northern Mindanao</option>
+                  <option value="central-mindanao">Central Mindanao</option>
+                </select>
+              </div>
+              <div id="anomaly-details" class="anomaly-details" style="display: none;">
+                <div class="anomaly-status">
+                  <span class="status-label">Anomaly Status:</span>
+                  <span id="anomaly-status-badge" class="status-badge"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>CORE ANALYSIS</h3>
+            </div>
+            <div id="core-analysis-content" class="core-analysis" style="display: none;">
+              <div class="analysis-grid">
+                <div class="analysis-card">
+                  <div class="analysis-label">Current Intensity</div>
+                  <div id="current-intensity" class="analysis-value"></div>
+                </div>
+                <div class="analysis-card">
+                  <div class="analysis-label">AI-Calculated Avg.</div>
+                  <div id="ai-average" class="analysis-value"></div>
+                  <div id="ai-confidence" class="analysis-confidence"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>AI ROOT CAUSE ANALYSIS</h3>
+            </div>
+            <div id="ai-analysis-content" class="ai-analysis" style="display: none;">
+              <div id="causal-analysis" class="causal-text"></div>
+              <button id="generate-explanation" class="ai-button">
+                <span class="ai-icon">⚡</span>
+                Generate New AI Explanation
+              </button>
+              <div id="ai-loading" class="ai-loading" style="display: none;">
+                Generating live analysis...
+              </div>
+              <div id="ai-explanation" class="ai-explanation" style="display: none;">
+                <div class="explanation-header">Live AI Analysis:</div>
+                <div id="explanation-text"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="section">
+            <div class="section-header">
+              <h3>TREND VISUALIZATION</h3>
+            </div>
+            <div id="trend-content" class="trend-visualization" style="display: none;">
+              <div class="chart-container">
+                <canvas id="trend-chart" width="400" height="200"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Details Section -->
+      <div class="details-section">
+        <div class="details-label">DETAILS:</div>
+        <div class="details-content">LOREM IPSUM DOLOR SET AMET</div>
+      </div>
+    </div>
+
+    <div id="map"></div>
+
+    <div id="info-popup" class="ol-popup">
+      <a href="#" id="popup-closer" class="ol-popup-closer"></a>
+      <div id="info-popup-content"></div>
+    </div>
+
+    <div id="comments-modal-overlay" class="modal-overlay">
+      <div class="modal-content">
+        <a href="#" id="modal-close" class="modal-close">&times;</a>
+        <div class="modal-header"><h2 id="modal-title">Plot Details</h2></div>
+        <div class="modal-body">
+          <div class="modal-section">
+            <h3>Detailed Field Data</h3>
+            <table id="detailed-data-table" class="detailed-data-table"></table>
+          </div>
+          
+          <div class="modal-section">
+            <div class="section-header">
+              <h3>Anomaly Analysis</h3>
+              <button id="toggle-analysis" class="toggle-button">
+                <span class="toggle-icon">▼</span>
+                <span class="toggle-text">Show Analysis</span>
+              </button>
+            </div>
+            <div id="analysis-content" class="analysis-content" style="display: none;">
+              <div class="analysis-tabs">
+                <div class="analysis-tab active" data-analysis-tab="anomaly">Anomaly Details</div>
+                <div class="analysis-tab" data-analysis-tab="core">Core Analysis</div>
+                <div class="analysis-tab" data-analysis-tab="ai">AI Analysis</div>
+                <div class="analysis-tab" data-analysis-tab="trend">Trend Chart</div>
+              </div>
+              
+              <div class="analysis-panels">
+                <!-- Anomaly Details Panel -->
+                <div class="analysis-panel active" id="anomaly-panel">
+                  <div class="anomaly-status">
+                    <span class="status-label">Anomaly Status:</span>
+                    <span id="modal-anomaly-status-badge" class="status-badge"></span>
+                  </div>
+                  <div class="anomaly-description">
+                    <p id="modal-anomaly-description"></p>
+                  </div>
+                </div>
+                
+                <!-- Core Analysis Panel -->
+                <div class="analysis-panel" id="core-panel">
+                  <div class="analysis-grid">
+                    <div class="analysis-card">
+                      <div class="analysis-label">Current Intensity</div>
+                      <div id="modal-current-intensity" class="analysis-value"></div>
+                    </div>
+                    <div class="analysis-card">
+                      <div class="analysis-label">AI-Calculated Avg.</div>
+                      <div id="modal-ai-average" class="analysis-value"></div>
+                      <div id="modal-ai-confidence" class="analysis-confidence"></div>
+                    </div>
+                  </div>
+                </div>
+                
+                <!-- AI Analysis Panel -->
+                <div class="analysis-panel" id="ai-panel">
+                  <div class="causal-text">
+                    <p id="modal-causal-analysis"></p>
+                  </div>
+                  <button id="modal-generate-explanation" class="ai-button">
+                    <span class="ai-icon">⚡</span>
+                    Generate New AI Explanation
+                  </button>
+                  <div id="modal-ai-loading" class="ai-loading" style="display: none;">
+                    Generating live analysis...
+                  </div>
+                  <div id="modal-ai-explanation" class="ai-explanation" style="display: none;">
+                    <div class="explanation-header">Live AI Analysis:</div>
+                    <div id="modal-explanation-text"></div>
+                  </div>
+                </div>
+                
+                <!-- Trend Chart Panel -->
+                <div class="analysis-panel" id="trend-panel">
+                  <div class="chart-container">
+                    <canvas id="modal-trend-chart" width="400" height="200"></canvas>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="modal-section">
+            <h3>Community Feedback</h3>
+            <div class="actions-section">
+              <button id="approve-btn" class="button"></button>
+              <span id="approve-count" class="counter">0</span>
+              <button id="disapprove-btn" class="button"></button>
+              <span id="disapprove-count" class="counter">0</span>
+            </div>
+          </div>
+          <div class="modal-section">
+            <h3>Comments & Observations</h3>
+            <ul id="comments-list" class="comments-list"></ul>
+            <form id="comment-form">
+              <div class="comment-form-inputs">
+                <input type="text" id="username-input" placeholder="Your Name" required>
+                <textarea id="comment-textarea" placeholder="Add your observation..." required rows="3"></textarea>
+              </div>
+              <button type="submit" id="submit-comment" class="button">Submit Comment</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/ol@v10.1.0/dist/ol.js"></script>
+    <script>
+      const key = 'lAI3najcq0aAZTeFJcbS';
+
+      // --- SVG ICONS ---
+      const ICONS = {
+        good: `<svg class="popup-icon" viewBox="0 0 24 24" fill="#28a745"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"></path></svg>`,
+        moderate: `<svg class="popup-icon" viewBox="0 0 24 24" fill="#ffc107"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2V7h2v7z"></path></svg>`,
+        poor: `<svg class="popup-icon" viewBox="0 0 24 24" fill="#dc3545"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"></path></svg>`,
+        approve: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z"></path></svg>`,
+        disapprove: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M15 3H6c-.83 0-1.54.5-1.84 1.22l-3.02 7.05c-.09.23-.14.47-.14.73v2c0 1.1.9 2 2 2h6.31l-.95 4.57-.03.32c0 .41.17.79.44 1.06L9.83 23l6.59-6.59c.36-.36.58-.86.58-1.41V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"></path></svg>`,
+        user: `<svg class="comment-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></path></svg>`
+      };
+
+      // --- SIMULATED BACKEND ---
+      const featureDatabase = {};
+      function getFeatureData(featureId) {
+        if (!featureDatabase[featureId]) {
+          featureDatabase[featureId] = {
+            approvals: Math.floor(Math.random() * 20), 
+            disapprovals: Math.floor(Math.random() * 5),
+            comments: [{ user: 'System', text: 'Initial dataset loaded.' }]
+          };
+        }
+        return featureDatabase[featureId];
+      }
+
+      // --- SETUP: HTML Elements ---
+      const infoPopupContainer = document.getElementById('info-popup');
+      const infoPopupContent = document.getElementById('info-popup-content');
+      const popupCloser = document.getElementById('popup-closer');
+      const modalOverlay = document.getElementById('comments-modal-overlay');
+      const modalClose = document.getElementById('modal-close');
+      const modalTitle = document.getElementById('modal-title');
+      const detailedDataTable = document.getElementById('detailed-data-table');
+      const approveBtn = document.getElementById('approve-btn');
+      const approveCount = document.getElementById('approve-count');
+      const disapproveBtn = document.getElementById('disapprove-btn');
+      const disapproveCount = document.getElementById('disapprove-count');
+      const commentsList = document.getElementById('comments-list');
+      const commentForm = document.getElementById('comment-form');
+      const usernameInput = document.getElementById('username-input');
+      const commentTextarea = document.getElementById('comment-textarea');
+      let currentFeatureId = null;
+
+      const infoOverlay = new ol.Overlay({ 
+        element: infoPopupContainer,
+        autoPan: {
+          animation: {
+            duration: 250,
+          },
+        },
+      });
+
+      // --- DATA GENERATION & PRESENTATION (REVISED) ---
+
+      /**
+       * DEPRECATED: This function is replaced by generateDistrictTimeSeriesData to support monthly data.
+       */
+      function generateScientificData() {
+        // This function is no longer used.
+        return {};
+      }
+
+      /**
+       * Generates a monthly time series of simulated EVI (Enhanced Vegetation Index) data
+       * for a specific district from Jan 2020 to Dec 2025.
+       * @param {string} districtName - The name of the district (e.g., 'PAQUIBATO').
+       * @returns {Array<Object>} An array of data objects, one for each month.
+       */
+      function generateDistrictTimeSeriesData(districtName) {
+          const timeSeries = [];
+          const startDate = new Date('2020-01-01T00:00:00Z');
+          const endDate = new Date('2025-12-01T00:00:00Z');
+
+          // Use a hash of the district name to get a consistent but unique base "health" value
+          let hash = 0;
+          for (let i = 0; i < districtName.length; i++) {
+              hash = districtName.charCodeAt(i) + ((hash << 5) - hash);
+          }
+          const baseHealth = 0.4 + (Math.abs(hash) % 40) / 100; // Base EVI between 0.4 and 0.8
+
+          let currentDate = new Date(startDate);
+          let monthIndex = 0;
+
+          while (currentDate <= endDate) {
+              // Simulate seasonal variation using a sine wave (12-month cycle) + random noise
+              const seasonalFactor = Math.sin((monthIndex / 12) * 2 * Math.PI) * 0.15;
+              const randomNoise = (Math.random() - 0.5) * 0.05;
+              
+              // First, generate the core EVI metric: the Mean value for the month.
+              const mean = Math.max(0.1, Math.min(0.9, baseHealth + seasonalFactor + randomNoise));
+              
+              // The healthScore is directly inferred from the Mean EVI value. A higher EVI means healthier vegetation.
+              const healthScore = mean;
+
+              // Derive other stats from the mean, following the format in the image
+              const stdDev = mean / (Math.random() * 4 + 6);
+              const min = Math.max(0, mean - 2 * stdDev);
+              const max = Math.min(1, mean + 2 * stdDev);
+              const q1 = Math.max(min, mean - 0.674 * stdDev);
+              const q3 = Math.min(max, mean + 0.674 * stdDev);
+              const iqr = q3 - q1;
+
+              const dataPoint = {
+                  'healthScore': healthScore, // Internal value for styling
+                  'File Name': `${districtName}_EVI_MONTHLY_JAN2020-2025`,
+                  'Dataset': districtName,
+                  'aid': `aid-${districtName.toLowerCase()}`,
+                  'Date': currentDate.toISOString().split('T')[0], // Format as YYYY-MM-DD
+                  'Count': Math.floor(150 + Math.random() * 50),
+                  'Minimum': min.toFixed(4),
+                  'Maximum': max.toFixed(4),
+                  'Range': (max - min).toFixed(4),
+                  'Mean': mean.toFixed(6),
+                  'Standard Deviation': stdDev.toFixed(6),
+                  'Variance': Math.pow(stdDev, 2).toFixed(6),
+                  'Upper Quartile': q3.toFixed(4),
+                  'Upper 1.5 IQR': Math.min(1.0, q3 + 1.5 * iqr).toFixed(4),
+                  'Median': (mean * (Math.random() * 0.04 + 0.98)).toFixed(4),
+                  'Lower 1.5 IQR': Math.max(0.0, q1 - 1.5 * iqr).toFixed(4),
+                  'Lower Quartile': q1.toFixed(4),
+              };
+              timeSeries.push(dataPoint);
+
+              // Increment to the next month
+              currentDate.setUTCMonth(currentDate.getUTCMonth() + 1);
+              monthIndex++;
+          }
+          return timeSeries;
+      }
+
+      function createFarmerFriendlyHTML(data) {
+        let level, iconHTML, levelClass;
+        if (data.healthScore > 0.66) {
+          level = 'Excellent Health'; levelClass = 'level-good'; iconHTML = ICONS.good;
+        } else if (data.healthScore > 0.33) {
+          level = 'Moderate Health'; levelClass = 'level-moderate'; iconHTML = ICONS.moderate;
+        } else {
+          level = 'Poor Health'; levelClass = 'level-poor'; iconHTML = ICONS.poor;
+        }
+        return `
+          <h3 class="popup-header">${data.featureName}</h3>
+          <div class="popup-content">
+            <p>${iconHTML} <strong class="${levelClass}">${level}</strong></p>
+            <p style="font-size: 0.8em; opacity: 0.7;">Click for details and comments.</p>
+          </div>`;
+      }
+
+      // --- DYNAMIC STYLING ---
+      const styleCache = {};
+      function getFeatureStyle(feature) {
+        const scientificData = feature.get('scientificData');
+        if (!scientificData) { // Add a guard in case data isn't ready
+          return new ol.style.Style({ fill: new ol.style.Fill({ color: 'rgba(128,128,128,0.6)' }) });
+        }
+        const healthScore = scientificData.healthScore;
+        let color;
+        // Higher score is now green (good), lower is red (bad)
+        if (healthScore > 0.6) color = 'rgba(40, 167, 69, 0.6)'; // Green (.level-good)
+        else if (healthScore > 0.3) color = 'rgba(255, 193, 7, 0.6)'; // Yellow (.level-moderate)
+        else color = 'rgba(220, 53, 69, 0.6)'; // Red (.level-poor)
+        
+        if (!styleCache[color]) {
+          styleCache[color] = new ol.style.Style({
+            stroke: new ol.style.Stroke({ color: 'rgba(255, 255, 255, 0.8)', width: 1 }),
+            fill: new ol.style.Fill({ color: color }),
+          });
+        }
+        return styleCache[color];
+      }
+      const highlightStyle = new ol.style.Style({
+        stroke: new ol.style.Stroke({ color: '#00ffff', width: 4 }),
+        fill: new ol.style.Fill({ color: 'rgba(0, 255, 255, 0.3)' }),
+      });
+
+      // --- LAYERS & MAP ---
+      const attribution = new ol.control.Attribution({
+        collapsible: false,
+      });
+
+      const baseLayer = new ol.layer.Tile({ 
+        source: new ol.source.TileJSON({ 
+          url: `https://api.maptiler.com/maps/streets-v2/tiles.json?key=${key}`, 
+          tileSize: 512, 
+          crossOrigin: 'anonymous' 
+        }) 
+      });
+      
+      const vectorSource = new ol.source.Vector({ 
+        url: `https://api.maptiler.com/data/0199addb-17ea-7ce6-a731-cb02c1b807e0/features.json?key=${key}`, 
+        format: new ol.format.GeoJSON() 
+      });
+      
+      const vectorLayer = new ol.layer.Vector({ 
+        source: vectorSource, 
+        style: getFeatureStyle 
+      });
+
+      // Environmental layers
+      const rainfallLayer = new ol.layer.Vector({
+        source: new ol.source.Vector(),
+        style: new ol.style.Style({
+          fill: new ol.style.Fill({
+            color: 'rgba(59, 130, 246, 0.3)'
+          }),
+          stroke: new ol.style.Stroke({
+            color: 'rgba(59, 130, 246, 0.6)',
+            width: 1
+          })
+        }),
+        visible: true
+      });
+
+      const temperatureLayer = new ol.layer.Vector({
+        source: new ol.source.Vector(),
+        style: new ol.style.Style({
+          fill: new ol.style.Fill({
+            color: 'rgba(239, 68, 68, 0.3)'
+          }),
+          stroke: new ol.style.Stroke({
+            color: 'rgba(239, 68, 68, 0.6)',
+            width: 1
+          })
+        }),
+        visible: true
+      });
+
+      const humidityLayer = new ol.layer.Vector({
+        source: new ol.source.Vector(),
+        style: new ol.style.Style({
+          fill: new ol.style.Fill({
+            color: 'rgba(6, 182, 212, 0.3)'
+          }),
+          stroke: new ol.style.Stroke({
+            color: 'rgba(6, 182, 212, 0.6)',
+            width: 1
+          })
+        }),
+        visible: false
+      });
+
+      const soilMoistureLayer = new ol.layer.Vector({
+        source: new ol.source.Vector(),
+        style: new ol.style.Style({
+          fill: new ol.style.Fill({
+            color: 'rgba(139, 92, 246, 0.3)'
+          }),
+          stroke: new ol.style.Stroke({
+            color: 'rgba(139, 92, 246, 0.6)',
+            width: 1
+          })
+        }),
+        visible: false
+      });
+      
+      const map = new ol.Map({
+        layers: [baseLayer, vectorLayer, rainfallLayer, temperatureLayer, humidityLayer, soilMoistureLayer], 
+        overlays: [infoOverlay], 
+        controls: ol.control.defaults.defaults({attribution: false}).extend([attribution]),
+        target: 'map',
+        view: new ol.View({ 
+          constrainResolution: true, 
+          center: ol.proj.fromLonLat([125.493160, 7.157645]), 
+          zoom: 9 
+        }),
+      });
+
+      // --- DATA PRE-PROCESSING (UPDATED) ---
+      // This listener attaches the generated time series data to each map feature when it loads.
+      vectorSource.on('featuresloadend', (event) => {
+        event.features.forEach(feature => {
+          // The district names are: BAGUIO, BUHANGIN, BUNAWAN, MARILLOG, PAQUIBATO, TALOMO, TORIL, TUGBOK, CALINAN
+          const districtName = (feature.get('text') || 'UNNAMED').toUpperCase().replace(/ /g, '_');
+          const timeSeries = generateDistrictTimeSeriesData(districtName);
+          
+          if (timeSeries.length > 0) {
+              const featureName = feature.get('text') || 'Unnamed Plot';
+
+              // Add featureName to every data point in the series for consistency
+              timeSeries.forEach(dp => dp.featureName = featureName);
+              
+              // Store the full time series on the feature
+              feature.set('timeSeriesData', timeSeries); 
+          }
+        });
+        // After features are loaded and processed, update the map to the initial dropdown date
+        updateMapForDate();
+      });
+
+      // --- INTERACTIONS (UPDATED CLICK HANDLER) ---
+      let highlightedFeature = null;
+      map.on('pointermove', function (evt) {
+        if (evt.dragging) return;
+        const feature = map.forEachFeatureAtPixel(evt.pixel, f => f, { layerFilter: l => l === vectorLayer });
+        map.getTargetElement().style.cursor = feature ? 'pointer' : '';
+        if (feature && feature.get('scientificData')) {
+          infoPopupContent.innerHTML = createFarmerFriendlyHTML(feature.get('scientificData'));
+          infoOverlay.setPosition(evt.coordinate);
+        } else {
+          infoOverlay.setPosition(undefined);
+        }
+        if (feature !== highlightedFeature) {
+          if (highlightedFeature) highlightedFeature.setStyle(getFeatureStyle(highlightedFeature));
+          if (feature) feature.setStyle(highlightStyle);
+          highlightedFeature = feature;
+        }
+      });
+
+      // This handler is updated to display the full time series in the modal table when a feature is clicked.
+      map.on('click', function (evt) {
+        const feature = map.forEachFeatureAtPixel(evt.pixel, f => f, { layerFilter: l => l === vectorLayer });
+        if (feature) {
+          const timeSeriesData = feature.get('timeSeriesData');
+          const currentData = feature.get('scientificData');
+          currentFeatureId = currentData.featureName;
+          modalTitle.innerText = `${currentFeatureId} - Monthly EVI Data (2020-2025)`;
+
+          if (timeSeriesData && timeSeriesData.length > 0) {
+            // Get headers from the first data point, excluding internal ones
+            const headers = Object.keys(timeSeriesData[0]).filter(key => key !== 'healthScore' && key !== 'featureName');
+            
+            let tableHTML = '<thead><tr>';
+            // Use replace to better format long header names
+            headers.forEach(header => tableHTML += `<th>${header.replace(' ', '<br>').replace('Deviation', 'Dev')}</th>`);
+            tableHTML += '</tr></thead><tbody>';
+
+            // Create a table row for each month in the time series
+            timeSeriesData.forEach(dataPoint => {
+                tableHTML += '<tr>';
+                headers.forEach(header => {
+                    tableHTML += `<td>${dataPoint[header]}</td>`;
+                });
+                tableHTML += '</tr>';
+            });
+
+            detailedDataTable.innerHTML = tableHTML + '</tbody>';
+            // Make the table container scrollable for the long list of data
+            const tableContainer = document.querySelector('.modal-section .detailed-data-table').parentElement;
+            if(tableContainer){
+              tableContainer.style.maxHeight = '40vh';
+              tableContainer.style.overflowY = 'auto';
+            }
+
+          } else {
+            // Fallback for case where data is missing
+            detailedDataTable.innerHTML = '<tbody><tr><td>No time series data available.</td></tr></tbody>';
+          }
+          
+          updateModalFeedbackContent();
+          
+          // Update the analysis panels in the modal using the CURRENTLY selected data point
+          updateModalAnalysisData(currentData);
+          
+          modalOverlay.classList.add('visible');
+        }
+      });
+
+      function updateModalFeedbackContent() {
+        const data = getFeatureData(currentFeatureId);
+        approveCount.innerText = data.approvals;
+        disapproveCount.innerText = data.disapprovals;
+        commentsList.innerHTML = '';
+        if (data.comments.length === 0) {
+          commentsList.innerHTML = '<li>No comments yet. Be the first!</li>';
+        } else {
+          data.comments.forEach(comment => {
+            const li = document.createElement('li');
+            li.innerHTML = `${ICONS.user}<div><strong>${comment.user}</strong>${comment.text}</div>`;
+            commentsList.appendChild(li);
+          });
+        }
+      }
+
+      // --- SIDEBAR FUNCTIONALITY ---
+      let currentTab = 'comhub';
+      let sidebarVisible = true;
+      let environmentalLayers = {
+        rainfall: true,
+        temperature: true,
+        humidity: false,
+        soilMoisture: false
+      };
+
+      // Analysis data
+      const analysisData = {
+        'south-florida': {
+          region: 'South Florida',
+          currentIntensity: 0.85,
+          aiBaseline: { calculatedAverage: 0.7, confidence: 0.95 },
+          aiCausalAnalysis: 'High anomaly corresponds with a 25% increase in precipitation over the last 30 days, likely accelerating nutrient runoff.',
+          anomalyStatus: 'high',
+          trendData: {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Precipitation Anomaly (%)', data: [5, 10, 25, 26], borderColor: '#3b82f6' }]
+          }
+        },
+        'florida-panhandle': {
+          region: 'Florida Panhandle',
+          currentIntensity: 0.9,
+          aiBaseline: { calculatedAverage: 0.6, confidence: 0.98 },
+          aiCausalAnalysis: 'Severe anomaly linked to a sustained +4°C temperature deviation, creating optimal conditions for rapid algal blooms.',
+          anomalyStatus: 'high',
+          trendData: {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Temperature Anomaly (°C)', data: [1.5, 2.0, 4.0, 4.2], borderColor: '#ef4444' }]
+          }
+        },
+        'central-florida': {
+          region: 'Central Florida',
+          currentIntensity: 0.65,
+          aiBaseline: { calculatedAverage: 0.62, confidence: 0.92 },
+          aiCausalAnalysis: 'Intensity is within normal parameters. Minor fluctuations are consistent with seasonal temperature changes.',
+          anomalyStatus: 'normal',
+          trendData: {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Phosphate Levels (µg/L)', data: [50, 52, 55, 53], borderColor: '#10b981' }]
+          }
+        },
+        'northern-mindanao': {
+          region: 'Northern Mindanao',
+          currentIntensity: 0.78,
+          aiBaseline: { calculatedAverage: 0.65, confidence: 0.89 },
+          aiCausalAnalysis: 'Moderate anomaly detected due to increased agricultural runoff during the planting season, affecting water quality parameters.',
+          anomalyStatus: 'low',
+          trendData: {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Agricultural Runoff (mg/L)', data: [15, 18, 22, 25], borderColor: '#f59e0b' }]
+          }
+        },
+        'central-mindanao': {
+          region: 'Central Mindanao',
+          currentIntensity: 0.72,
+          aiBaseline: { calculatedAverage: 0.68, confidence: 0.91 },
+          aiCausalAnalysis: 'Slight elevation in anomaly levels attributed to seasonal weather patterns and increased industrial activity in the region.',
+          anomalyStatus: 'normal',
+          trendData: {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Industrial Activity Index', data: [45, 48, 52, 55], borderColor: '#8b5cf6' }]
+          }
+        }
+      };
+      
+      /**
+       * Updates the map features to display data for a specific month and year.
+       */
+      function updateMapForDate() {
+        const monthSelect = document.getElementById('month-select');
+        const yearSelect = document.getElementById('year-select');
+        const year = parseInt(yearSelect.value);
+        const month = parseInt(monthSelect.value); // 0-11
+        
+        const features = vectorSource.getFeatures();
+        if (features.length === 0) return; // Don't run if features aren't loaded yet
+        
+        features.forEach(feature => {
+          const timeSeries = feature.get('timeSeriesData');
+          if (!timeSeries) return;
+
+          // Find the data point for the selected year and month
+          const dataForDate = timeSeries.find(dataPoint => {
+            const pointDate = new Date(dataPoint.Date);
+            return pointDate.getUTCFullYear() === year && pointDate.getUTCMonth() === month;
+          });
+
+          if (dataForDate) {
+            // Set this historical data as the "active" data for styling and popups
+            feature.set('scientificData', dataForDate);
+          }
+        });
+
+        // Force the vector layer to re-render with the new styles. This makes color changes immediate.
+        vectorSource.changed();
+      }
+
+      // Tab switching functionality
+      function switchTab(tabName) {
+        // Remove active class from all tabs and panels
+        document.querySelectorAll('.nav-tab').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.tab-panel').forEach(panel => panel.classList.remove('active'));
+        
+        // Add active class to selected tab and panel
+        document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+        document.getElementById(`${tabName}-panel`).classList.add('active');
+        
+        currentTab = tabName;
+      }
+
+      // Plant growth rates by region functionality
+      function updateGrowthRates(region) {
+        const growthData = {
+          all: { rice: 80, corn: 65, banana: 90, coconut: 75, pineapple: 85 },
+          north: { rice: 85, corn: 70, banana: 88, coconut: 80, pineapple: 82 },
+          central: { rice: 75, corn: 60, banana: 92, coconut: 70, pineapple: 88 },
+          south: { rice: 82, corn: 68, banana: 85, coconut: 78, pineapple: 80 },
+          east: { rice: 78, corn: 62, banana: 95, coconut: 72, pineapple: 90 }
+        };
+
+        const data = growthData[region] || growthData.all;
+        const bars = document.querySelectorAll('.bar');
+        const labels = document.querySelectorAll('.chart-labels span');
+        
+        // Update bar heights
+        Object.values(data).forEach((value, index) => {
+          if (bars[index]) {
+            bars[index].style.height = `${value}%`;
+          }
+        });
+      }
+
+      // Environmental layer toggle functionality
+      function toggleEnvironmentalLayer(layerName, isEnabled) {
+        environmentalLayers[layerName] = isEnabled;
+        
+        // Update map layer visibility
+        const layerMap = {
+          'rainfall': rainfallLayer,
+          'temperature': temperatureLayer,
+          'humidity': humidityLayer,
+          'soil-moisture': soilMoistureLayer
+        };
+        
+        if (layerMap[layerName]) {
+          layerMap[layerName].setVisible(isEnabled);
+        }
+        
+        // Update visual feedback
+        const layerItem = document.querySelector(`#${layerName}-layer`).closest('.layer-item');
+        if (isEnabled) {
+          layerItem.style.opacity = '1';
+        } else {
+          layerItem.style.opacity = '0.6';
+        }
+      }
+
+      // Generate environmental data polygons
+      function generateEnvironmentalData() {
+        // Clear existing data
+        rainfallLayer.getSource().clear();
+        temperatureLayer.getSource().clear();
+        humidityLayer.getSource().clear();
+        soilMoistureLayer.getSource().clear();
+
+        // Generate random environmental zones
+        const centerLon = 125.493160;
+        const centerLat = 7.157645;
+        const zoneSize = 0.1; // degrees
+
+        // Generate rainfall zones
+        for (let i = 0; i < 8; i++) {
+          const lon = centerLon + (Math.random() - 0.5) * 0.5;
+          const lat = centerLat + (Math.random() - 0.5) * 0.5;
+          const intensity = Math.random();
+          
+          const feature = new ol.Feature({
+            geometry: new ol.geom.Circle(
+              ol.proj.fromLonLat([lon, lat]),
+              zoneSize * (0.5 + intensity * 0.5) * 1000
+            ),
+            intensity: intensity
+          });
+          
+          // Style based on intensity
+          const opacity = 0.2 + intensity * 0.3;
+          feature.setStyle(new ol.style.Style({
+            fill: new ol.style.Fill({
+              color: `rgba(59, 130, 246, ${opacity})`
+            }),
+            stroke: new ol.style.Stroke({
+              color: `rgba(59, 130, 246, ${opacity + 0.3})`,
+              width: 1
+            })
+          }));
+          
+          rainfallLayer.getSource().addFeature(feature);
+        }
+
+        // Generate temperature zones
+        for (let i = 0; i < 6; i++) {
+          const lon = centerLon + (Math.random() - 0.5) * 0.4;
+          const lat = centerLat + (Math.random() - 0.5) * 0.4;
+          const intensity = Math.random();
+          
+          const feature = new ol.Feature({
+            geometry: new ol.geom.Circle(
+              ol.proj.fromLonLat([lon, lat]),
+              zoneSize * (0.6 + intensity * 0.4) * 1000
+            ),
+            intensity: intensity
+          });
+          
+          // Style based on intensity
+          const opacity = 0.2 + intensity * 0.3;
+          feature.setStyle(new ol.style.Style({
+            fill: new ol.style.Fill({
+              color: `rgba(239, 68, 68, ${opacity})`
+            }),
+            stroke: new ol.style.Stroke({
+              color: `rgba(239, 68, 68, ${opacity + 0.3})`,
+              width: 1
+            })
+          }));
+          
+          temperatureLayer.getSource().addFeature(feature);
+        }
+
+        // Generate humidity zones
+        for (let i = 0; i < 5; i++) {
+          const lon = centerLon + (Math.random() - 0.5) * 0.3;
+          const lat = centerLat + (Math.random() - 0.5) * 0.3;
+          const intensity = Math.random();
+          
+          const feature = new ol.Feature({
+            geometry: new ol.geom.Circle(
+              ol.proj.fromLonLat([lon, lat]),
+              zoneSize * (0.4 + intensity * 0.6) * 1000
+            ),
+            intensity: intensity
+          });
+          
+          // Style based on intensity
+          const opacity = 0.2 + intensity * 0.3;
+          feature.setStyle(new ol.style.Style({
+            fill: new ol.style.Fill({
+              color: `rgba(6, 182, 212, ${opacity})`
+            }),
+            stroke: new ol.style.Stroke({
+              color: `rgba(6, 182, 212, ${opacity + 0.3})`,
+              width: 1
+            })
+          }));
+          
+          humidityLayer.getSource().addFeature(feature);
+        }
+
+        // Generate soil moisture zones
+        for (let i = 0; i < 7; i++) {
+          const lon = centerLon + (Math.random() - 0.5) * 0.4;
+          const lat = centerLat + (Math.random() - 0.5) * 0.4;
+          const intensity = Math.random();
+          
+          const feature = new ol.Feature({
+            geometry: new ol.geom.Circle(
+              ol.proj.fromLonLat([lon, lat]),
+              zoneSize * (0.5 + intensity * 0.5) * 1000
+            ),
+            intensity: intensity
+          });
+          
+          // Style based on intensity
+          const opacity = 0.2 + intensity * 0.3;
+          feature.setStyle(new ol.style.Style({
+            fill: new ol.style.Fill({
+              color: `rgba(139, 92, 246, ${opacity})`
+            }),
+            stroke: new ol.style.Stroke({
+              color: `rgba(139, 92, 246, ${opacity + 0.3})`,
+              width: 1
+            })
+          }));
+          
+          soilMoistureLayer.getSource().addFeature(feature);
+        }
+      }
+
+      // Weather data update functionality
+      function updateWeatherData() {
+        const weatherData = {
+          temperature: Math.floor(Math.random() * 10) + 25, // 25-35°C
+          condition: ['Sunny', 'Partly Cloudy', 'Cloudy', 'Rainy'][Math.floor(Math.random() * 4)],
+          humidity: Math.floor(Math.random() * 30) + 50 // 50-80%
+        };
+
+        document.querySelector('.temperature').textContent = `${weatherData.temperature}°C`;
+        document.querySelector('.condition').textContent = weatherData.condition;
+        document.querySelector('.humidity').textContent = `Humidity: ${weatherData.humidity}%`;
+      }
+
+      // Blooming status update functionality
+      function updateBloomingStatus() {
+        const bloomingData = {
+          active: Math.floor(Math.random() * 20) + 75, // 75-95%
+          preBloom: Math.floor(Math.random() * 15) + 5, // 5-20%
+          postBloom: Math.floor(Math.random() * 10) + 1 // 1-11%
+        };
+
+        // Normalize to ensure they add up to 100%
+        const total = bloomingData.active + bloomingData.preBloom + bloomingData.postBloom;
+        bloomingData.active = Math.round((bloomingData.active / total) * 100);
+        bloomingData.preBloom = Math.round((bloomingData.preBloom / total) * 100);
+        bloomingData.postBloom = 100 - bloomingData.active - bloomingData.preBloom;
+
+        document.querySelectorAll('.stat-value').forEach((element, index) => {
+          const values = [bloomingData.active, bloomingData.preBloom, bloomingData.postBloom];
+          if (values[index] !== undefined) {
+            element.textContent = `${values[index]}%`;
+          }
+        });
+      }
+
+      // Risk alerts update functionality
+      function updateRiskAlerts() {
+        const riskTypes = [
+          { type: 'high', icon: '⚠️', title: 'Drought Risk', location: 'Northern Region' },
+          { type: 'medium', icon: '🌡️', title: 'High Temperature', location: 'Central Region' },
+          { type: 'low', icon: '💧', title: 'Excessive Rainfall', location: 'Southern Region' },
+          { type: 'high', icon: '🌪️', title: 'Storm Warning', location: 'Eastern Region' },
+          { type: 'medium', icon: '🐛', title: 'Pest Alert', location: 'Western Region' }
+        ];
+
+        const alerts = riskTypes.slice(0, Math.floor(Math.random() * 3) + 1); // 1-3 random alerts
+        const alertsContainer = document.querySelector('.risk-alerts');
+        
+        alertsContainer.innerHTML = alerts.map(alert => `
+          <div class="alert-item ${alert.type}">
+            <div class="alert-icon">${alert.icon}</div>
+            <div class="alert-content">
+              <div class="alert-title">${alert.title}</div>
+              <div class="alert-location">${alert.location}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // Statistics update functionality
+      function updateStatistics() {
+        const stats = {
+          totalPlots: Math.floor(Math.random() * 500) + 1000,
+          healthyPlots: Math.floor(Math.random() * 200) + 700,
+          moderateRisk: Math.floor(Math.random() * 100) + 200,
+          highRisk: Math.floor(Math.random() * 50) + 20
+        };
+
+        const statNumbers = document.querySelectorAll('.stat-number');
+        statNumbers[0].textContent = stats.totalPlots.toLocaleString();
+        statNumbers[1].textContent = stats.healthyPlots.toLocaleString();
+        statNumbers[2].textContent = stats.moderateRisk.toLocaleString();
+        statNumbers[3].textContent = stats.highRisk.toLocaleString();
+      }
+
+      // --- MODAL EVENT LISTENERS & SETUP ---
+      document.addEventListener('DOMContentLoaded', () => {
+        approveBtn.innerHTML = ICONS.approve + ' Data Looks Correct';
+        disapproveBtn.innerHTML = ICONS.disapprove + ' Data Seems Wrong';
+        
+        // Initialize sidebar functionality
+        initializeSidebar();
+      });
+
+      function initializeSidebar() {
+        const monthSelect = document.getElementById('month-select');
+        const yearSelect = document.getElementById('year-select');
+
+        // Set initial dropdown values to the latest date
+        monthSelect.value = '11'; // December (0-indexed)
+        yearSelect.value = '2025';
+
+        // Add event listeners for time controls
+        monthSelect.addEventListener('change', updateMapForDate);
+        yearSelect.addEventListener('change', updateMapForDate);
+
+        // Tab switching event listeners
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+          tab.addEventListener('click', () => {
+            const tabName = tab.getAttribute('data-tab');
+            switchTab(tabName);
+          });
+        });
+
+        // Region selector for growth rates
+        const regionSelect = document.getElementById('region-select');
+        if (regionSelect) {
+          regionSelect.addEventListener('change', (e) => {
+            updateGrowthRates(e.target.value);
+          });
+        }
+
+        // Environmental layer toggles
+        document.querySelectorAll('.layer-item input[type="checkbox"]').forEach(checkbox => {
+          checkbox.addEventListener('change', (e) => {
+            const layerName = e.target.id.replace('-layer', '');
+            toggleEnvironmentalLayer(layerName, e.target.checked);
+          });
+        });
+
+        // Weather close button
+        const weatherCloseBtn = document.querySelector('.weather-container .close-btn');
+        if (weatherCloseBtn) {
+          weatherCloseBtn.addEventListener('click', () => {
+            document.querySelector('.weather-container').style.display = 'none';
+          });
+        }
+
+        // Sidebar toggle functionality
+        const sidebarToggle = document.getElementById('sidebar-toggle');
+        const sidebar = document.querySelector('.sidebar');
+        const map = document.getElementById('map');
+        
+        if (sidebarToggle && sidebar && map) {
+          sidebarToggle.addEventListener('click', () => {
+            sidebarVisible = !sidebarVisible;
+            
+            if (sidebarVisible) {
+              sidebar.style.transform = 'translateX(0)';
+              map.style.left = '300px';
+              // Show hamburger icon
+              sidebarToggle.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="3" y1="6" x2="21" y2="6"></line>
+                  <line x1="3" y1="12" x2="21" y2="12"></line>
+                  <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+              `;
+            } else {
+              sidebar.style.transform = 'translateX(-100%)';
+              map.style.left = '0';
+              // Show close icon
+              sidebarToggle.innerHTML = `
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="18" y1="6" x2="6" y2="18"></line>
+                  <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+              `;
+            }
+          });
+        }
+
+        // Initialize data
+        updateWeatherData();
+        updateBloomingStatus();
+        updateRiskAlerts();
+        updateStatistics();
+        updateGrowthRates('all');
+        
+        // Initialize environmental layers
+        generateEnvironmentalData();
+
+        // Analysis region selector
+        const analysisRegionSelect = document.getElementById('analysis-region-select');
+        if (analysisRegionSelect) {
+          analysisRegionSelect.addEventListener('change', (e) => {
+            const regionKey = e.target.value;
+            if (regionKey && analysisData[regionKey]) {
+              updateAnalysisData(analysisData[regionKey]);
+            } else {
+              hideAnalysisContent();
+            }
+          });
+        }
+
+        // AI explanation button
+        const generateExplanationBtn = document.getElementById('generate-explanation');
+        if (generateExplanationBtn) {
+          generateExplanationBtn.addEventListener('click', generateAIExplanation);
+        }
+
+        // Modal analysis toggle button
+        const toggleAnalysisBtn = document.getElementById('toggle-analysis');
+        if (toggleAnalysisBtn) {
+          toggleAnalysisBtn.addEventListener('click', toggleModalAnalysis);
+        }
+
+        // Modal analysis tabs
+        document.querySelectorAll('.analysis-tab').forEach(tab => {
+          tab.addEventListener('click', (e) => {
+            const tabName = e.target.getAttribute('data-analysis-tab');
+            switchModalAnalysisTab(tabName);
+          });
+        });
+
+        // Modal AI explanation button
+        const modalGenerateExplanationBtn = document.getElementById('modal-generate-explanation');
+        if (modalGenerateExplanationBtn) {
+          modalGenerateExplanationBtn.addEventListener('click', generateModalAIExplanation);
+        }
+
+        // Update data every 30 seconds
+        setInterval(() => {
+          updateWeatherData();
+          updateBloomingStatus();
+          updateRiskAlerts();
+          updateStatistics();
+          generateEnvironmentalData(); // Update environmental layers
+        }, 30000);
+      }
+
+      // Analysis functionality
+      function updateAnalysisData(data) {
+        // Show anomaly details
+        const anomalyDetails = document.getElementById('anomaly-details');
+        const statusBadge = document.getElementById('anomaly-status-badge');
+        anomalyDetails.style.display = 'block';
+        statusBadge.textContent = data.anomalyStatus.toUpperCase();
+        statusBadge.className = `status-badge ${data.anomalyStatus}`;
+
+        // Show core analysis
+        const coreAnalysis = document.getElementById('core-analysis-content');
+        document.getElementById('current-intensity').textContent = `${(data.currentIntensity * 100).toFixed(0)}%`;
+        document.getElementById('ai-average').textContent = `${(data.aiBaseline.calculatedAverage * 100).toFixed(0)}%`;
+        document.getElementById('ai-confidence').textContent = `Confidence: ${(data.aiBaseline.confidence * 100).toFixed(0)}%`;
+        coreAnalysis.style.display = 'block';
+
+        // Show AI analysis
+        const aiAnalysis = document.getElementById('ai-analysis-content');
+        document.getElementById('causal-analysis').textContent = data.aiCausalAnalysis;
+        aiAnalysis.style.display = 'block';
+
+        // Show trend visualization
+        const trendContent = document.getElementById('trend-content');
+        trendContent.style.display = 'block';
+        createTrendChart(data.trendData);
+      }
+
+      function hideAnalysisContent() {
+        document.getElementById('anomaly-details').style.display = 'none';
+        document.getElementById('core-analysis-content').style.display = 'none';
+        document.getElementById('ai-analysis-content').style.display = 'none';
+        document.getElementById('trend-content').style.display = 'none';
+        document.getElementById('ai-loading').style.display = 'none';
+        document.getElementById('ai-explanation').style.display = 'none';
+      }
+
+      function createTrendChart(trendData) {
+        const canvas = document.getElementById('trend-chart');
+        const ctx = canvas.getContext('2d');
+        
+        // Clear previous chart
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const dataset = trendData.datasets[0];
+        const data = trendData.labels.map((label, index) => ({
+          x: index,
+          y: dataset.data[index],
+          label: label
+        }));
+
+        // Chart dimensions
+        const margin = { top: 20, right: 20, bottom: 40, left: 40 };
+        const width = canvas.width - margin.left - margin.right;
+        const height = canvas.height - margin.top - margin.bottom;
+
+        // Find min/max values
+        const minY = Math.min(...dataset.data);
+        const maxY = Math.max(...dataset.data);
+        const yRange = maxY - minY;
+        const padding = yRange * 0.1;
+
+        // Scale functions
+        const xScale = (x) => margin.left + (x / (data.length - 1)) * width;
+        const yScale = (y) => margin.top + height - ((y - minY + padding) / (yRange + padding * 2)) * height;
+
+        // Draw grid lines
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = margin.top + (height / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(margin.left, y);
+          ctx.lineTo(margin.left + width, y);
+          ctx.stroke();
+        }
+
+        // Draw axes
+        ctx.strokeStyle = '#374151';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(margin.left, margin.top);
+        ctx.lineTo(margin.left, margin.top + height);
+        ctx.lineTo(margin.left + width, margin.top + height);
+        ctx.stroke();
+
+        // Draw line
+        ctx.strokeStyle = dataset.borderColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        data.forEach((point, index) => {
+          if (index === 0) {
+            ctx.moveTo(xScale(point.x), yScale(point.y));
+          } else {
+            ctx.lineTo(xScale(point.x), yScale(point.y));
+          }
+        });
+        ctx.stroke();
+
+        // Draw points
+        ctx.fillStyle = dataset.borderColor;
+        data.forEach(point => {
+          ctx.beginPath();
+          ctx.arc(xScale(point.x), yScale(point.y), 4, 0, 2 * Math.PI);
+          ctx.fill();
+        });
+
+        // Draw labels
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        data.forEach(point => {
+          ctx.fillText(point.label, xScale(point.x), margin.top + height + 20);
+        });
+
+        // Draw Y-axis labels
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const value = minY + (yRange / 4) * i;
+          const y = margin.top + height - (height / 4) * i;
+          ctx.fillText(value.toFixed(1), margin.left - 10, y + 4);
+        }
+
+        // Draw title
+        ctx.fillStyle = '#374151';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(dataset.label, canvas.width / 2, 15);
+      }
+
+      async function generateAIExplanation() {
+        const regionSelect = document.getElementById('analysis-region-select');
+        const regionKey = regionSelect.value;
+        
+        if (!regionKey || !analysisData[regionKey]) return;
+
+        const loading = document.getElementById('ai-loading');
+        const explanation = document.getElementById('ai-explanation');
+        const button = document.getElementById('generate-explanation');
+
+        // Show loading state
+        loading.style.display = 'block';
+        explanation.style.display = 'none';
+        button.disabled = true;
+        button.innerHTML = '<span class="ai-icon">⚡</span> Generating...';
+
+        try {
+          // Simulate AI processing delay
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          // Generate contextual explanation based on region data
+          const data = analysisData[regionKey];
+          const explanations = [
+            `Based on the current intensity of ${(data.currentIntensity * 100).toFixed(0)}% and trend analysis, the anomaly appears to be driven by environmental factors including temperature variations and precipitation patterns.`,
+            `The AI analysis indicates that the ${data.anomalyStatus} anomaly status is primarily influenced by seasonal changes and regional environmental conditions affecting water quality parameters.`,
+            `Recent data shows a correlation between the anomaly intensity and external factors such as agricultural runoff, industrial activity, and weather patterns specific to the ${data.region} region.`,
+            `The trend visualization reveals a ${data.trendData.datasets[0].data[data.trendData.datasets[0].data.length - 1] > data.trendData.datasets[0].data[0] ? 'rising' : 'declining'} pattern in ${data.trendData.datasets[0].label.toLowerCase()}, which directly correlates with the observed anomaly levels.`
+          ];
+          
+          const randomExplanation = explanations[Math.floor(Math.random() * explanations.length)];
+          
+          // Show explanation
+          document.getElementById('explanation-text').textContent = randomExplanation;
+          explanation.style.display = 'block';
+          
+        } catch (error) {
+          console.error('Error generating AI explanation:', error);
+          document.getElementById('explanation-text').textContent = 'Failed to generate AI explanation. Please try again.';
+          explanation.style.display = 'block';
+        } finally {
+          // Hide loading state
+          loading.style.display = 'none';
+          button.disabled = false;
+          button.innerHTML = '<span class="ai-icon">⚡</span> Generate New AI Explanation';
+        }
+      }
+
+      // Modal analysis functionality
+      function updateModalAnalysisData(scientificData) {
+        // Generate analysis data based on the feature's health score
+        const healthScore = scientificData.healthScore;
+        let anomalyStatus, anomalyDescription, currentIntensity, aiAverage, aiConfidence, causalAnalysis, trendData;
+
+        if (healthScore > 0.6) {
+          anomalyStatus = 'normal';
+          anomalyDescription = 'This region shows healthy crop conditions with optimal growth parameters. All environmental indicators are within normal ranges.';
+          currentIntensity = healthScore;
+          aiAverage = healthScore * 0.95;
+          aiConfidence = 0.92;
+          causalAnalysis = 'Normal growth patterns indicate favorable weather conditions, adequate soil nutrients, and proper irrigation management.';
+          trendData = {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Health Index', data: [0.6, 0.65, 0.7, healthScore], borderColor: '#10b981' }]
+          };
+        } else if (healthScore > 0.3) {
+          anomalyStatus = 'low';
+          anomalyDescription = 'This region shows moderate stress indicators. Some environmental factors may be affecting crop health.';
+          currentIntensity = healthScore;
+          aiAverage = healthScore * 1.1;
+          aiConfidence = 0.88;
+          causalAnalysis = 'Moderate stress may be due to seasonal weather changes, minor nutrient deficiencies, or irrigation variations.';
+          trendData = {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Stress Index', data: [0.4, 0.45, 0.5, healthScore], borderColor: '#f59e0b' }]
+          };
+        } else {
+          anomalyStatus = 'high';
+          anomalyDescription = 'This region shows significant stress indicators requiring immediate attention. Environmental conditions are suboptimal.';
+          currentIntensity = healthScore;
+          aiAverage = healthScore * 1.2;
+          aiConfidence = 0.95;
+          causalAnalysis = 'High stress levels likely caused by extreme weather events, soil degradation, water stress, or pest infestations.';
+          trendData = {
+            labels: ['-30d', '-20d', '-10d', 'Current'],
+            datasets: [{ label: 'Stress Index', data: [0.2, 0.25, 0.3, healthScore], borderColor: '#ef4444' }]
+          };
+        }
+
+        // Update anomaly status
+        const statusBadge = document.getElementById('modal-anomaly-status-badge');
+        statusBadge.textContent = anomalyStatus.toUpperCase();
+        statusBadge.className = `status-badge ${anomalyStatus}`;
+
+        // Update anomaly description
+        document.getElementById('modal-anomaly-description').textContent = anomalyDescription;
+
+        // Update core analysis
+        document.getElementById('modal-current-intensity').textContent = `${(currentIntensity * 100).toFixed(0)}%`;
+        document.getElementById('modal-ai-average').textContent = `${(aiAverage * 100).toFixed(0)}%`;
+        document.getElementById('modal-ai-confidence').textContent = `Confidence: ${(aiConfidence * 100).toFixed(0)}%`;
+
+        // Update AI analysis
+        document.getElementById('modal-causal-analysis').textContent = causalAnalysis;
+
+        // Update trend chart
+        createModalTrendChart(trendData);
+
+        // Store current analysis data for AI generation
+        window.currentModalAnalysisData = {
+          anomalyStatus,
+          currentIntensity,
+          aiAverage,
+          aiConfidence,
+          causalAnalysis,
+          trendData
+        };
+      }
+
+      function toggleModalAnalysis() {
+        const content = document.getElementById('analysis-content');
+        const button = document.getElementById('toggle-analysis');
+        const icon = button.querySelector('.toggle-icon');
+        const text = button.querySelector('.toggle-text');
+
+        if (content.style.display === 'none') {
+          content.style.display = 'block';
+          button.classList.add('expanded');
+          text.textContent = 'Hide Analysis';
+        } else {
+          content.style.display = 'none';
+          button.classList.remove('expanded');
+          text.textContent = 'Show Analysis';
+        }
+      }
+
+      function switchModalAnalysisTab(tabName) {
+        // Remove active class from all tabs and panels
+        document.querySelectorAll('.analysis-tab').forEach(tab => tab.classList.remove('active'));
+        document.querySelectorAll('.analysis-panel').forEach(panel => panel.classList.remove('active'));
+        
+        // Add active class to selected tab and panel
+        document.querySelector(`[data-analysis-tab="${tabName}"]`).classList.add('active');
+        document.getElementById(`${tabName}-panel`).classList.add('active');
+      }
+
+      function createModalTrendChart(trendData) {
+        const canvas = document.getElementById('modal-trend-chart');
+        const ctx = canvas.getContext('2d');
+        
+        // Clear previous chart
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        const dataset = trendData.datasets[0];
+        const data = trendData.labels.map((label, index) => ({
+          x: index,
+          y: dataset.data[index],
+          label: label
+        }));
+
+        // Chart dimensions
+        const margin = { top: 20, right: 20, bottom: 40, left: 40 };
+        const width = canvas.width - margin.left - margin.right;
+        const height = canvas.height - margin.top - margin.bottom;
+
+        // Find min/max values
+        const minY = Math.min(...dataset.data);
+        const maxY = Math.max(...dataset.data);
+        const yRange = maxY - minY;
+        const padding = yRange * 0.1;
+
+        // Scale functions
+        const xScale = (x) => margin.left + (x / (data.length - 1)) * width;
+        const yScale = (y) => margin.top + height - ((y - minY + padding) / (yRange + padding * 2)) * height;
+
+        // Draw grid lines
+        ctx.strokeStyle = '#e5e7eb';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 4; i++) {
+          const y = margin.top + (height / 4) * i;
+          ctx.beginPath();
+          ctx.moveTo(margin.left, y);
+          ctx.lineTo(margin.left + width, y);
+          ctx.stroke();
+        }
+
+        // Draw axes
+        ctx.strokeStyle = '#374151';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(margin.left, margin.top);
+        ctx.lineTo(margin.left, margin.top + height);
+        ctx.lineTo(margin.left + width, margin.top + height);
+        ctx.stroke();
+
+        // Draw line
+        ctx.strokeStyle = dataset.borderColor;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        data.forEach((point, index) => {
+          if (index === 0) {
+            ctx.moveTo(xScale(point.x), yScale(point.y));
+          } else {
+            ctx.lineTo(xScale(point.x), yScale(point.y));
+          }
+        });
+        ctx.stroke();
+
+        // Draw points
+        ctx.fillStyle = dataset.borderColor;
+        data.forEach(point => {
+          ctx.beginPath();
+          ctx.arc(xScale(point.x), yScale(point.y), 4, 0, 2 * Math.PI);
+          ctx.fill();
+        });
+
+        // Draw labels
+        ctx.fillStyle = '#6b7280';
+        ctx.font = '12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        data.forEach(point => {
+          ctx.fillText(point.label, xScale(point.x), margin.top + height + 20);
+        });
+
+        // Draw Y-axis labels
+        ctx.textAlign = 'right';
+        for (let i = 0; i <= 4; i++) {
+          const value = minY + (yRange / 4) * i;
+          const y = margin.top + height - (height / 4) * i;
+          ctx.fillText(value.toFixed(2), margin.left - 10, y + 4);
+        }
+
+        // Draw title
+        ctx.fillStyle = '#374151';
+        ctx.font = 'bold 14px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(dataset.label, canvas.width / 2, 15);
+      }
+
+      async function generateModalAIExplanation() {
+        if (!window.currentModalAnalysisData) return;
+
+        const loading = document.getElementById('modal-ai-loading');
+        const explanation = document.getElementById('modal-ai-explanation');
+        const button = document.getElementById('modal-generate-explanation');
+
+        // Show loading state
+        loading.style.display = 'block';
+        explanation.style.display = 'none';
+        button.disabled = true;
+        button.innerHTML = '<span class="ai-icon">⚡</span> Generating...';
+
+        try {
+          // Simulate AI processing delay
+          await new Promise(resolve => setTimeout(resolve, 2000));
+          
+          // Generate contextual explanation based on current analysis data
+          const data = window.currentModalAnalysisData;
+          const explanations = [
+            `Based on the current intensity of ${(data.currentIntensity * 100).toFixed(0)}% and the ${data.anomalyStatus} anomaly status, this region shows ${data.anomalyStatus === 'high' ? 'significant stress' : data.anomalyStatus === 'low' ? 'moderate stress' : 'healthy conditions'}.`,
+            `The AI analysis indicates that the ${data.anomalyStatus} anomaly status is primarily influenced by environmental factors affecting crop health in this specific region.`,
+            `Recent trend data shows a ${data.trendData.datasets[0].data[data.trendData.datasets[0].data.length - 1] > data.trendData.datasets[0].data[0] ? 'rising' : 'declining'} pattern in ${data.trendData.datasets[0].label.toLowerCase()}, which correlates with the observed ${data.anomalyStatus} anomaly levels.`,
+            `The confidence level of ${(data.aiConfidence * 100).toFixed(0)}% suggests that the AI baseline calculations are reliable for this region's specific environmental conditions.`
+          ];
+          
+          const randomExplanation = explanations[Math.floor(Math.random() * explanations.length)];
+          
+          // Show explanation
+          document.getElementById('modal-explanation-text').textContent = randomExplanation;
+          explanation.style.display = 'block';
+          
+        } catch (error) {
+          console.error('Error generating AI explanation:', error);
+          document.getElementById('modal-explanation-text').textContent = 'Failed to generate AI explanation. Please try again.';
+          explanation.style.display = 'block';
+        } finally {
+          // Hide loading state
+          loading.style.display = 'none';
+          button.disabled = false;
+          button.innerHTML = '<span class="ai-icon">⚡</span> Generate New AI Explanation';
+        }
+      }
+      
+      // Popup closer functionality from index.html
+      popupCloser.onclick = function () {
+        infoOverlay.setPosition(undefined);
+        popupCloser.blur();
+        return false;
+      };
+      
+      modalClose.onclick = () => modalOverlay.classList.remove('visible');
+      modalOverlay.onclick = (e) => { if (e.target === modalOverlay) modalOverlay.classList.remove('visible'); };
+      approveBtn.onclick = () => { if (currentFeatureId) { getFeatureData(currentFeatureId).approvals++; updateModalFeedbackContent(); } };
+      disapproveBtn.onclick = () => { if (currentFeatureId) { getFeatureData(currentFeatureId).disapprovals++; updateModalFeedbackContent(); } };
+      commentForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const user = usernameInput.value.trim();
+        const text = commentTextarea.value.trim();
+        if (user && text && currentFeatureId) {
+          getFeatureData(currentFeatureId).comments.push({ user, text });
+          updateModalFeedbackContent();
+          commentTextarea.value = '';
+        } else {
+          alert('Please provide your name and a comment.');
+        }
+      });
+    </script>
+  </body>
+</html>
